@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browse Items | Campus Lost & Found</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <button class="menu-toggle" onclick="document.getElementById('nav-links').classList.toggle('show')">☰</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html">Home</a></li>
+        <li><a href="/browse.html" class="active">Browse</a></li>
+        <li id="auth-links">
+          <a href="/login.html">Login</a>
+          <a href="/register.html" class="btn btn-primary" style="margin-left:0.5rem">Register</a>
+        </li>
+        <li id="user-links" class="hidden">
+          <a href="/dashboard.html">Dashboard</a>
+          <a href="/report.html">Report Item</a>
+          <a href="/admin.html" id="admin-link" class="hidden">Admin</a>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="section-title">🔎 Browse Lost & Found Items</h2>
+
+    <div class="search-bar">
+      <input type="text" id="keyword" placeholder="Search by keyword...">
+      <select id="type">
+        <option value="">All Types</option>
+        <option value="lost">Lost</option>
+        <option value="found">Found</option>
+      </select>
+      <select id="category">
+        <option value="">All Categories</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Books">Books</option>
+        <option value="ID Cards">ID Cards</option>
+        <option value="Clothing">Clothing</option>
+        <option value="Accessories">Accessories</option>
+        <option value="Bags">Bags</option>
+        <option value="Keys">Keys</option>
+        <option value="Others">Others</option>
+      </select>
+      <select id="sort">
+        <option value="newest">Newest First</option>
+        <option value="oldest">Oldest First</option>
+      </select>
+      <button class="btn btn-primary" onclick="loadItems()">Search</button>
+    </div>
+
+    <div id="alert-container"></div>
+    <div id="items-list" class="items-grid">
+      <div class="loading">Loading items...</div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Campus Lost & Found Portal &copy; 2026 | SAI University</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadItems() {
+      const container = document.getElementById('items-list');
+      container.innerHTML = '<div class="loading">Loading...</div>';
+
+      const params = {};
+      const keyword = document.getElementById('keyword').value.trim();
+      const type = document.getElementById('type').value;
+      const category = document.getElementById('category').value;
+      const sort = document.getElementById('sort').value;
+
+      if (keyword) params.keyword = keyword;
+      if (type) params.type = type;
+      if (category) params.category = category;
+      if (sort) params.sort = sort;
+
+      try {
+        const res = await itemsAPI.getAll(params);
+        if (!res.data.length) {
+          container.innerHTML = '<div class="empty-state"><h3>No items found</h3><p>Try changing your filters.</p></div>';
+          return;
+        }
+        container.innerHTML = res.data.map(item => `
+          <div class="item-card">
+            <div class="item-card-header">
+              <span class="badge badge-${item.type}">${item.type}</span>
+              <span class="badge badge-${item.status}">${item.status}</span>
+            </div>
+            <div class="item-card-body">
+              <h3>${escapeHTML(item.title)}</h3>
+              <div class="item-meta">📁 ${escapeHTML(item.category)}</div>
+              <div class="item-meta">📍 ${escapeHTML(item.location)}</div>
+              <div class="item-meta">📅 ${formatDate(item.dateReported || item.createdAt)}</div>
+            </div>
+            <div class="item-card-footer">
+              <small>By ${escapeHTML(item.reportedBy?.name || 'Anonymous')}</small>
+              <a href="/item.html?id=${item._id}" class="btn btn-sm btn-primary">View Details</a>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadItems);
+    document.getElementById('keyword').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') loadItems();
+    });
+  </script>
+</body>
+</html>

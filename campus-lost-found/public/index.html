@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Lost & Found | SAI University</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <button class="menu-toggle" onclick="document.getElementById('nav-links').classList.toggle('show')">☰</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html" class="active">Home</a></li>
+        <li><a href="/browse.html">Browse</a></li>
+        <li id="auth-links">
+          <a href="/login.html">Login</a>
+          <a href="/register.html" class="btn btn-primary" style="margin-left:0.5rem">Register</a>
+        </li>
+        <li id="user-links" class="hidden">
+          <a href="/dashboard.html">Dashboard</a>
+          <a href="/report.html">Report Item</a>
+          <a href="/admin.html" id="admin-link" class="hidden">Admin</a>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <h1>Lost something on campus?</h1>
+    <p>Report lost or found items, search listings, and reconnect with your belongings quickly and securely.</p>
+    <div class="hero-actions">
+      <a href="/report.html?type=lost" class="btn btn-primary">📢 Report Lost Item</a>
+      <a href="/report.html?type=found" class="btn btn-success">✅ Report Found Item</a>
+      <a href="/browse.html" class="btn btn-outline" style="color:white;border-color:white">Browse All</a>
+    </div>
+  </section>
+
+  <!-- Recent Items -->
+  <div class="container">
+    <h2 class="section-title">🕒 Recently Reported Items</h2>
+    <div id="alert-container"></div>
+    <div id="recent-items" class="items-grid">
+      <div class="loading">Loading recent items...</div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Campus Lost & Found Portal &copy; 2026 | SAI University – School of Computing and Data Science</p>
+    <p style="margin-top:0.4rem;font-size:0.8rem">B.Tech Computer Science | Web Technology and Internet Programming Project</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadRecent() {
+      const container = document.getElementById('recent-items');
+      try {
+        const res = await itemsAPI.getRecent();
+        if (!res.data.length) {
+          container.innerHTML = '<div class="empty-state"><h3>No items yet</h3><p>Be the first to report a lost or found item!</p></div>';
+          return;
+        }
+        container.innerHTML = res.data.map(item => `
+          <div class="item-card">
+            <div class="item-card-header">
+              <span class="badge badge-${item.type}">${item.type}</span>
+              <span class="badge badge-${item.status}">${item.status}</span>
+            </div>
+            <div class="item-card-body">
+              <h3>${escapeHTML(item.title)}</h3>
+              <div class="item-meta">📁 ${escapeHTML(item.category)}</div>
+              <div class="item-meta">📍 ${escapeHTML(item.location)}</div>
+              <div class="item-meta">📅 ${formatDate(item.dateReported || item.createdAt)}</div>
+            </div>
+            <div class="item-card-footer">
+              <small>By ${escapeHTML(item.reportedBy?.name || 'Anonymous')}</small>
+              <a href="/item.html?id=${item._id}" class="btn btn-sm btn-primary">View</a>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadRecent);
+  </script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Dashboard | Campus Lost & Found</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html">Home</a></li>
+        <li><a href="/browse.html">Browse</a></li>
+        <li><a href="/report.html">Report Item</a></li>
+        <li><a href="/admin.html" id="admin-link" class="hidden">Admin</a></li>
+        <li>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="dashboard-header">
+      <h2 class="section-title">👤 My Dashboard</h2>
+      <a href="/report.html" class="btn btn-primary">+ Report New Item</a>
+    </div>
+
+    <div id="alert-container"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('listings', this)">My Listings</button>
+      <button class="tab-btn" onclick="switchTab('claims', this)">My Claims</button>
+      <button class="tab-btn" onclick="switchTab('received', this)">Claims on My Items</button>
+    </div>
+
+    <div id="tab-listings">
+      <div id="my-listings" class="items-grid"><div class="loading">Loading...</div></div>
+    </div>
+    <div id="tab-claims" class="hidden">
+      <div id="my-claims"><div class="loading">Loading...</div></div>
+    </div>
+    <div id="tab-received" class="hidden">
+      <div id="received-claims"><div class="loading">Loading...</div></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Campus Lost & Found Portal &copy; 2026 | SAI University</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!isLoggedIn()) window.location.href = '/login.html';
+
+    function switchTab(tab, button) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      document.getElementById('tab-listings').classList.toggle('hidden', tab !== 'listings');
+      document.getElementById('tab-claims').classList.toggle('hidden', tab !== 'claims');
+      document.getElementById('tab-received').classList.toggle('hidden', tab !== 'received');
+    }
+
+    async function loadListings() {
+      const el = document.getElementById('my-listings');
+      try {
+        const res = await itemsAPI.myListings();
+        if (!res.data.length) {
+          el.innerHTML = '<div class="empty-state"><h3>No listings yet</h3><p>Report a lost or found item to get started.</p></div>';
+          return;
+        }
+        el.innerHTML = res.data.map(item => `
+          <div class="item-card">
+            <div class="item-card-header">
+              <span class="badge badge-${item.type}">${item.type}</span>
+              <span class="badge badge-${item.status}">${item.status}</span>
+            </div>
+            <div class="item-card-body">
+              <h3>${escapeHTML(item.title)}</h3>
+              <div class="item-meta">📁 ${escapeHTML(item.category)} · 📍 ${escapeHTML(item.location)}</div>
+              <div class="item-meta">📅 ${formatDate(item.createdAt)}</div>
+            </div>
+            <div class="item-card-footer">
+              <a href="/item.html?id=${item._id}" class="btn btn-sm btn-primary">View</a>
+              <button class="btn btn-sm btn-danger" onclick="deleteItem('${item._id}')">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    async function loadMyClaims() {
+      const el = document.getElementById('my-claims');
+      try {
+        const res = await claimsAPI.myClaims();
+        if (!res.data.length) {
+          el.innerHTML = '<div class="empty-state"><h3>No claims submitted</h3></div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr><th>Item</th><th>Type</th><th>Status</th><th>Submitted</th><th>Note</th></tr>
+              </thead>
+              <tbody>
+                ${res.data.map(c => `
+                  <tr>
+                    <td>${escapeHTML(c.item?.title || 'N/A')}</td>
+                    <td><span class="badge badge-${c.item?.type || 'open'}">${escapeHTML(c.item?.type || '-')}</span></td>
+                    <td><span class="badge badge-${c.status}">${c.status}</span></td>
+                    <td>${formatDate(c.createdAt)}</td>
+                    <td>${escapeHTML(c.reviewNote || '-')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    async function loadReceivedClaims() {
+      const el = document.getElementById('received-claims');
+      try {
+        const res = await claimsAPI.received();
+        if (!res.data.length) {
+          el.innerHTML = '<div class="empty-state"><h3>No claims received on your items</h3></div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr><th>Item</th><th>Claimed By</th><th>Message</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                ${res.data.map(c => `
+                  <tr>
+                    <td>${escapeHTML(c.item?.title || 'N/A')}</td>
+                    <td>${escapeHTML(c.claimedBy?.name || '-')}<br><small>${escapeHTML(c.claimedBy?.email || '')}</small></td>
+                    <td>${escapeHTML(c.message)}</td>
+                    <td><span class="badge badge-${c.status}">${c.status}</span></td>
+                    <td>
+                      ${c.status === 'pending' ? `
+                        <button class="btn btn-sm btn-success" onclick="reviewClaim('${c._id}','approved')">Approve</button>
+                        <button class="btn btn-sm btn-danger" onclick="reviewClaim('${c._id}','rejected')">Reject</button>
+                      ` : '-'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    async function reviewClaim(id, status) {
+      const note = prompt(`Add a note for ${status} claim (optional):`) || '';
+      try {
+        await claimsAPI.review(id, { status, reviewNote: note });
+        showAlert(`Claim ${status} successfully`, 'success');
+        loadReceivedClaims();
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('Are you sure you want to delete this listing?')) return;
+      try {
+        await itemsAPI.delete(id);
+        showAlert('Item deleted', 'success');
+        loadListings();
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadListings();
+      loadMyClaims();
+      loadReceivedClaims();
+    });
+  </script>
+</body>
+</html>

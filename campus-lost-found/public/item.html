@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Item Details | Campus Lost & Found</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html">Home</a></li>
+        <li><a href="/browse.html">Browse</a></li>
+        <li id="auth-links">
+          <a href="/login.html">Login</a>
+        </li>
+        <li id="user-links" class="hidden">
+          <a href="/dashboard.html">Dashboard</a>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div id="alert-container"></div>
+    <div id="item-detail">
+      <div class="loading">Loading item details...</div>
+    </div>
+  </div>
+
+  <!-- Claim Modal -->
+  <div class="modal-overlay" id="claim-modal">
+    <div class="modal">
+      <h3>Submit a Claim</h3>
+      <div id="claim-alert"></div>
+      <form id="claim-form">
+        <div class="form-group">
+          <label>Why do you believe this is yours?</label>
+          <textarea id="claim-message" required placeholder="Describe why this item belongs to you..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Proof / Identifying details (optional)</label>
+          <textarea id="claim-proof" placeholder="Any unique marks, contents, serial numbers, etc."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeClaimModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit Claim</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Campus Lost & Found Portal &copy; 2026 | SAI University</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const itemId = urlParams.get('id');
+    let currentItem = null;
+
+    async function loadItem() {
+      if (!itemId) {
+        document.getElementById('item-detail').innerHTML = '<div class="alert alert-error">Invalid item ID</div>';
+        return;
+      }
+
+      try {
+        const res = await itemsAPI.getOne(itemId);
+        currentItem = res.data;
+        const item = res.data;
+
+        document.getElementById('item-detail').innerHTML = `
+          <div style="background:white;border-radius:12px;box-shadow:var(--shadow);padding:2rem;max-width:700px;margin:0 auto">
+            <div style="display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap">
+              <span class="badge badge-${item.type}">${escapeHTML(item.type.toUpperCase())}</span>
+              <span class="badge badge-${item.status}">${item.status}</span>
+              <span class="badge" style="background:#e0e7ff;color:#3730a3">${escapeHTML(item.category)}</span>
+            </div>
+            <h1 style="font-size:1.75rem;margin-bottom:1rem">${escapeHTML(item.title)}</h1>
+            <p style="margin-bottom:1.25rem;color:#475569">${escapeHTML(item.description)}</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1.5rem;font-size:0.95rem">
+              <div><strong>📍 Location:</strong> ${escapeHTML(item.location)}</div>
+              <div><strong>🏢 Building:</strong> ${escapeHTML(item.building || 'Main Campus')}</div>
+              <div><strong>📅 Date:</strong> ${formatDate(item.dateReported)}</div>
+              <div><strong>👤 Reported by:</strong> ${escapeHTML(item.reportedBy?.name || 'Anonymous')}</div>
+            </div>
+            <div id="claim-actions"></div>
+          </div>
+        `;
+
+        renderClaimButton(item);
+      } catch (err) {
+        document.getElementById('item-detail').innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    function renderClaimButton(item) {
+      const el = document.getElementById('claim-actions');
+      if (!isLoggedIn()) {
+        el.innerHTML = `<a href="/login.html" class="btn btn-primary">Login to claim this item</a>`;
+        return;
+      }
+      const user = getUser();
+      if (item.reportedBy?._id === user.id || item.reportedBy === user.id) {
+        el.innerHTML = `<p class="alert alert-info">This is your listing.</p>`;
+        return;
+      }
+      if (item.status !== 'open') {
+        el.innerHTML = `<p class="alert alert-info">This item is no longer open for claims.</p>`;
+        return;
+      }
+      el.innerHTML = `<button class="btn btn-success" onclick="openClaimModal()">Claim this Item</button>`;
+    }
+
+    function openClaimModal() {
+      document.getElementById('claim-modal').classList.add('show');
+    }
+    function closeClaimModal() {
+      document.getElementById('claim-modal').classList.remove('show');
+    }
+
+    document.getElementById('claim-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await claimsAPI.create({
+          itemId,
+          message: document.getElementById('claim-message').value.trim(),
+          proofDescription: document.getElementById('claim-proof').value.trim()
+        });
+        showAlert('Claim submitted successfully!', 'success', 'claim-alert');
+        setTimeout(() => {
+          closeClaimModal();
+          window.location.href = '/dashboard.html';
+        }, 1200);
+      } catch (err) {
+        showAlert(err.message, 'error', 'claim-alert');
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadItem);
+  </script>
+</body>
+</html>

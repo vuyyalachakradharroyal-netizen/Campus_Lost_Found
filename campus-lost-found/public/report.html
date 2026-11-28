@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report Item | Campus Lost & Found</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html">Home</a></li>
+        <li><a href="/browse.html">Browse</a></li>
+        <li id="user-links">
+          <a href="/dashboard.html">Dashboard</a>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="form-container" style="max-width:600px">
+    <h2 id="form-title">Report an Item</h2>
+    <div id="alert-container"></div>
+    <form id="report-form">
+      <div class="form-group">
+        <label for="type">Type *</label>
+        <select id="type" required>
+          <option value="lost">I Lost Something</option>
+          <option value="found">I Found Something</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="title">Item Name / Title *</label>
+        <input type="text" id="title" required maxlength="100" placeholder="e.g. Black Backpack with Laptop">
+      </div>
+      <div class="form-group">
+        <label for="category">Category *</label>
+        <select id="category" required>
+          <option value="">Select category</option>
+          <option value="Electronics">Electronics</option>
+          <option value="Books">Books</option>
+          <option value="ID Cards">ID Cards</option>
+          <option value="Clothing">Clothing</option>
+          <option value="Accessories">Accessories</option>
+          <option value="Bags">Bags</option>
+          <option value="Keys">Keys</option>
+          <option value="Others">Others</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="description">Description *</label>
+        <textarea id="description" required maxlength="1000" placeholder="Provide details that help identify the item..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="location">Location *</label>
+        <input type="text" id="location" required placeholder="e.g. Central Library, Cafeteria">
+      </div>
+      <div class="form-group">
+        <label for="building">Building / Block</label>
+        <input type="text" id="building" placeholder="e.g. Library Block, Academic Block A">
+      </div>
+      <div class="form-group">
+        <label for="dateReported">Date *</label>
+        <input type="date" id="dateReported" required>
+      </div>
+      <div class="form-group">
+        <label for="contactInfo">Contact Info (optional)</label>
+        <input type="text" id="contactInfo" placeholder="Phone or preferred contact">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Submit Report</button>
+    </form>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!isLoggedIn()) {
+      window.location.href = '/login.html';
+    }
+
+    // Pre-select type from URL
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('type') === 'found') {
+      document.getElementById('type').value = 'found';
+      document.getElementById('form-title').textContent = 'Report a Found Item';
+    } else if (params.get('type') === 'lost') {
+      document.getElementById('form-title').textContent = 'Report a Lost Item';
+    }
+
+    // Default date to today
+    document.getElementById('dateReported').valueAsDate = new Date();
+
+    document.getElementById('report-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        type: document.getElementById('type').value,
+        title: document.getElementById('title').value.trim(),
+        category: document.getElementById('category').value,
+        description: document.getElementById('description').value.trim(),
+        location: document.getElementById('location').value.trim(),
+        building: document.getElementById('building').value.trim() || 'Main Campus',
+        dateReported: document.getElementById('dateReported').value,
+        contactInfo: document.getElementById('contactInfo').value.trim()
+      };
+
+      try {
+        await itemsAPI.create(body);
+        showAlert('Item reported successfully! Redirecting...', 'success');
+        setTimeout(() => window.location.href = '/dashboard.html', 1000);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | Campus Lost & Found</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/index.html" class="logo">🔍 <span>Campus</span> Lost & Found</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="/index.html">Home</a></li>
+        <li><a href="/browse.html">Browse</a></li>
+        <li><a href="/dashboard.html">My Dashboard</a></li>
+        <li>
+          <span id="user-name" style="color:#94a3b8;margin:0 0.5rem"></span>
+          <button class="btn btn-outline" style="color:white;border-color:#64748b" onclick="logout()">Logout</button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2 class="section-title">🛠️ Admin Dashboard</h2>
+    <div id="alert-container"></div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid" id="stats-cards">
+      <div class="stat-card"><div class="number" id="stat-total">-</div><div class="label">Total Items</div></div>
+      <div class="stat-card"><div class="number" id="stat-lost">-</div><div class="label">Lost Items</div></div>
+      <div class="stat-card"><div class="number" id="stat-found">-</div><div class="label">Found Items</div></div>
+      <div class="stat-card"><div class="number" id="stat-recovery">-</div><div class="label">Recovery Rate</div></div>
+      <div class="stat-card"><div class="number" id="stat-users">-</div><div class="label">Total Users</div></div>
+      <div class="stat-card"><div class="number" id="stat-pending">-</div><div class="label">Pending Claims</div></div>
+    </div>
+
+    <!-- Category & Location breakdown -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem" class="stats-detail">
+      <div style="background:white;padding:1.25rem;border-radius:12px;box-shadow:var(--shadow)">
+        <h3 style="margin-bottom:1rem;font-size:1.1rem">Items by Category</h3>
+        <div id="by-category"><div class="loading">Loading...</div></div>
+      </div>
+      <div style="background:white;padding:1.25rem;border-radius:12px;box-shadow:var(--shadow)">
+        <h3 style="margin-bottom:1rem;font-size:1.1rem">Top Locations</h3>
+        <div id="by-location"><div class="loading">Loading...</div></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchAdminTab('items', this)">All Items</button>
+      <button class="tab-btn" onclick="switchAdminTab('claims', this)">All Claims</button>
+      <button class="tab-btn" onclick="switchAdminTab('users', this)">Users</button>
+    </div>
+
+    <div id="admin-items"><div class="loading">Loading...</div></div>
+    <div id="admin-claims" class="hidden"><div class="loading">Loading...</div></div>
+    <div id="admin-users" class="hidden"><div class="loading">Loading...</div></div>
+  </div>
+
+  <footer class="footer">
+    <p>Campus Lost & Found Portal &copy; 2026 | SAI University – Admin Panel</p>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (!isLoggedIn() || !isAdmin()) {
+      alert('Admin access required');
+      window.location.href = '/login.html';
+    }
+
+    function switchAdminTab(tab, button) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      document.getElementById('admin-items').classList.toggle('hidden', tab !== 'items');
+      document.getElementById('admin-claims').classList.toggle('hidden', tab !== 'claims');
+      document.getElementById('admin-users').classList.toggle('hidden', tab !== 'users');
+    }
+
+    async function loadStats() {
+      try {
+        const res = await adminAPI.stats();
+        const d = res.data;
+
+        // Type counts
+        let lost = 0, found = 0;
+        d.itemsByType.forEach(t => {
+          if (t._id === 'lost') lost = t.count;
+          if (t._id === 'found') found = t.count;
+        });
+        document.getElementById('stat-total').textContent = lost + found;
+        document.getElementById('stat-lost').textContent = lost;
+        document.getElementById('stat-found').textContent = found;
+        document.getElementById('stat-recovery').textContent = (d.recovery?.recoveryRate || 0) + '%';
+        document.getElementById('stat-users').textContent = d.totalUsers || 0;
+
+        let pending = 0;
+        d.claimsByStatus.forEach(c => { if (c._id === 'pending') pending = c.count; });
+        document.getElementById('stat-pending').textContent = pending;
+
+        // Category
+        document.getElementById('by-category').innerHTML = d.itemsByCategory.length
+          ? `<ul style="list-style:none">${d.itemsByCategory.map(c => 
+              `<li style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f1f5f9">
+                <span>${c._id}</span><strong>${c.count}</strong></li>`).join('')}</ul>`
+          : '<p>No data</p>';
+
+        // Location
+        document.getElementById('by-location').innerHTML = d.itemsByLocation.length
+          ? `<ul style="list-style:none">${d.itemsByLocation.map(l => 
+              `<li style="display:flex;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid #f1f5f9">
+                <span>${l._id}</span><strong>${l.total}</strong> <small>(L:${l.lost} F:${l.found})</small></li>`).join('')}</ul>`
+          : '<p>No data</p>';
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    async function loadAdminItems() {
+      const el = document.getElementById('admin-items');
+      try {
+        const res = await adminAPI.items();
+        el.innerHTML = `
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr><th>Title</th><th>Type</th><th>Category</th><th>Location</th><th>Status</th><th>Reporter</th><th>Date</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                ${res.data.map(i => `
+                  <tr>
+                    <td>${escapeHTML(i.title)}</td>
+                    <td><span class="badge badge-${i.type}">${i.type}</span></td>
+                    <td>${escapeHTML(i.category)}</td>
+                    <td>${escapeHTML(i.location)}</td>
+                    <td>
+                      <select onchange="updateItemStatus('${i._id}', this.value)" style="padding:0.25rem;border-radius:4px">
+                        <option value="open" ${i.status==='open'?'selected':''}>open</option>
+                        <option value="claimed" ${i.status==='claimed'?'selected':''}>claimed</option>
+                        <option value="resolved" ${i.status==='resolved'?'selected':''}>resolved</option>
+                        <option value="closed" ${i.status==='closed'?'selected':''}>closed</option>
+                      </select>
+                    </td>
+                    <td>${escapeHTML(i.reportedBy?.name || '-')}</td>
+                    <td>${formatDate(i.createdAt)}</td>
+                    <td><a href="/item.html?id=${i._id}" class="btn btn-sm btn-primary">View</a></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    async function updateItemStatus(id, status) {
+      try {
+        await adminAPI.updateItem(id, { status });
+        showAlert('Status updated', 'success');
+        loadStats();
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    }
+
+    async function loadAdminClaims() {
+      const el = document.getElementById('admin-claims');
+      try {
+        const res = await claimsAPI.all();
+        el.innerHTML = `
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr><th>Item</th><th>Claimed By</th><th>Message</th><th>Status</th><th>Date</th></tr>
+              </thead>
+              <tbody>
+                ${res.data.map(c => `
+                  <tr>
+                    <td>${escapeHTML(c.item?.title || 'N/A')}</td>
+                    <td>${escapeHTML(c.claimedBy?.name || '-')} (${escapeHTML(c.claimedBy?.email || '')})</td>
+                    <td>${escapeHTML(c.message?.substring(0, 60) || '')}...</td>
+                    <td><span class="badge badge-${c.status}">${c.status}</span></td>
+                    <td>${formatDate(c.createdAt)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    async function loadUsers() {
+      const el = document.getElementById('admin-users');
+      try {
+        const res = await adminAPI.users();
+        el.innerHTML = `
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Student ID</th><th>Joined</th></tr>
+              </thead>
+              <tbody>
+                ${res.data.map(u => `
+                  <tr>
+                    <td>${escapeHTML(u.name)}</td>
+                    <td>${escapeHTML(u.email)}</td>
+                    <td><span class="badge ${u.role==='admin'?'badge-claimed':'badge-open'}">${u.role}</span></td>
+                    <td>${escapeHTML(u.studentId || '-')}</td>
+                    <td>${formatDate(u.createdAt)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        el.innerHTML = `<div class="alert alert-error">${escapeHTML(err.message)}</div>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadStats();
+      loadAdminItems();
+      loadAdminClaims();
+      loadUsers();
+    });
+  </script>
+</body>
+</html>
