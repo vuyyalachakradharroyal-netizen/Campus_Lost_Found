@@ -8,7 +8,7 @@ const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-  console.error('Startup error: JWT_SECRET must contain at least 32 characters.');
+  console.error('CampusLostFound_SAI_2026_SecureKey_92xY7pQ8');
   process.exit(1);
 }
 
